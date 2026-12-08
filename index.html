@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Locked down: no external scripts, fonts, images or tracking. Nothing leaves the browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<meta name="referrer" content="no-referrer">
+<title>Festive Human Bingo</title>
+<style>
+  :root{
+    --red:#c8102e; --red-dark:#8e0b20; --gold:#f2c14e; --gold-dark:#a87b12;
+    --night:#0b1d3a; --night2:#16336a; --snow:#f7fbff; --ink:#2a1a12;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;
+    color:var(--snow);
+    background:radial-gradient(ellipse at 50% 0%,var(--night2),var(--night) 70%);
+    min-height:100vh; overflow-x:hidden; display:flex; flex-direction:column;
+  }
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+
+  header{position:relative;z-index:3;text-align:center;padding:1.1rem 1rem 0}
+  h1{
+    margin:0;font-family:Georgia,"Times New Roman",serif;
+    font-size:clamp(1.8rem,4vw,3.2rem);color:var(--gold);
+    text-shadow:0 2px 0 var(--gold-dark),0 0 18px rgba(242,193,78,.35);
+  }
+  .sub{margin:.3rem 0 0;opacity:.85;font-size:clamp(.95rem,1.6vw,1.15rem)}
+
+  main{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;padding:0 1rem 1.5rem}
+
+  /* ---------- Stage ---------- */
+  .stage{
+    position:relative;width:min(1100px,100%);
+    height:clamp(470px,64vh,660px);
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  .ground{
+    position:absolute;left:-6%;right:-6%;bottom:0;height:64px;z-index:0;
+    background:linear-gradient(#ffffff,#d9e6f5);
+    border-radius:50% 50% 0 0/44px 44px 0 0;
+  }
+  .tree{position:relative;z-index:1;width:clamp(58px,10vw,135px);margin:0 -4px 34px}
+  .tree.sm{width:clamp(42px,7vw,95px)}
+  .tree.xs{width:clamp(32px,5vw,70px)}
+  .postbox{
+    position:relative;z-index:2;width:clamp(100px,11vw,150px);
+    margin:0 clamp(10px,3vw,44px) 28px;transform-origin:50% 100%;
+  }
+  .postbox.wobble{animation:wobble .7s ease-in-out}
+  @keyframes wobble{
+    0%,100%{transform:rotate(0) scale(1)}
+    20%{transform:rotate(-4deg) scale(1.02,.96)}
+    40%{transform:rotate(4deg)}
+    60%{transform:rotate(-3deg)}
+    80%{transform:rotate(2deg) scale(.98,1.04)}
+  }
+
+  /* ---------- Card ---------- */
+  .card{
+    position:absolute;left:50%;top:0;z-index:5;
+    width:min(780px,94%);
+    background:#fffaf0;color:var(--ink);
+    border:7px solid var(--red);border-radius:18px;
+    box-shadow:0 18px 40px rgba(0,0,0,.45);
+    padding:clamp(1rem,2.4vw,1.8rem) clamp(1rem,3vw,2.4rem);
+    text-align:center;transform:translate(-50%,0);
+    opacity:0;visibility:hidden;
+  }
+  .card::before{
+    content:"";position:absolute;inset:7px;border:2px dashed var(--gold);
+    border-radius:11px;pointer-events:none;
+  }
+  .card.show{visibility:visible;opacity:1;animation:spring 1.1s cubic-bezier(.2,.9,.3,1.2) both}
+  @keyframes spring{
+    0%{transform:translate(calc(-50% + var(--fx,0px)),var(--fy,200px)) scale(.06) rotate(-10deg);opacity:0}
+    8%{opacity:1}
+    55%{transform:translate(-50%,-34px) scale(1.06) rotate(3deg)}
+    75%{transform:translate(-50%,6px) scale(.98) rotate(-1deg)}
+    100%{transform:translate(-50%,0) scale(1) rotate(0)}
+  }
+  .card .label{
+    font-size:clamp(.8rem,1.3vw,1rem);text-transform:uppercase;letter-spacing:.14em;
+    color:var(--red-dark);font-weight:700;margin-bottom:.5rem
+  }
+  .card .text{
+    font-family:Georgia,"Times New Roman",serif;font-weight:700;
+    font-size:clamp(1.5rem,3.6vw,2.8rem);line-height:1.2;margin:0
+  }
+  .card .holly{position:absolute;font-size:clamp(1.4rem,2.6vw,2rem);line-height:1}
+  .card .holly.tl{top:-14px;left:-12px}
+  .card .holly.tr{top:-14px;right:-12px}
+
+  .hint{
+    position:absolute;top:8%;left:50%;transform:translateX(-50%);z-index:4;
+    font-size:clamp(1rem,2vw,1.4rem);opacity:.9;text-align:center;width:90%;
+  }
+
+  /* Sparkles that burst from the slot */
+  .spark{
+    position:absolute;z-index:4;width:10px;height:10px;border-radius:50%;
+    background:var(--gold);pointer-events:none;
+    animation:spark .9s ease-out forwards;
+  }
+  .spark.red{background:#ff4d5e}.spark.white{background:#fff}
+  @keyframes spark{
+    0%{transform:translate(0,0) scale(1);opacity:1}
+    100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{position:relative;z-index:3;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:1rem}
+  button{font:inherit;cursor:pointer;border-radius:999px}
+  .draw{
+    background:linear-gradient(var(--red),var(--red-dark));color:#fff;
+    border:3px solid var(--gold);padding:.8rem 2rem;
+    font-size:clamp(1.1rem,2vw,1.4rem);font-weight:700;
+    box-shadow:0 6px 0 #5a0613,0 10px 20px rgba(0,0,0,.35);
+    transition:transform .1s;
+  }
+  .draw:hover:not(:disabled){transform:translateY(-2px)}
+  .draw:active:not(:disabled){transform:translateY(3px);box-shadow:0 3px 0 #5a0613}
+  .draw:disabled{opacity:.6;cursor:not-allowed}
+  .reset{
+    background:transparent;color:var(--snow);border:2px solid rgba(255,255,255,.5);
+    padding:.55rem 1.2rem;font-size:1rem;
+  }
+  .reset:hover{border-color:#fff}
+  button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .count{font-size:1.05rem;opacity:.9;min-width:9ch;text-align:center}
+
+  /* ---------- History ---------- */
+  .history{position:relative;z-index:3;width:min(1000px,100%);margin-top:1.2rem}
+  .history h2{font-size:1rem;text-transform:uppercase;letter-spacing:.12em;opacity:.8;margin:0 0 .5rem;text-align:center}
+  .history ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
+  .history li{
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
+    border-radius:999px;padding:.35rem .85rem;font-size:.95rem
+  }
+  .history li b{color:var(--gold);margin-right:.35rem}
+
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  @media (prefers-reduced-motion: reduce){
+    .postbox.wobble{animation:none}
+    .card.show{animation:fade .4s ease both}
+    @keyframes fade{from{opacity:0}to{opacity:1}}
+    .spark{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<header>
+  <h1>Festive Human Bingo</h1>
+  <p class="sub">Find yourself on the grid? Stick your face on it!</p>
+</header>
+
+<main>
+  <div class="stage" id="stage">
+    <div class="ground"></div>
+
+    <!-- Trees left -->
+    <svg class="tree xs" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+    <svg class="tree" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+    <svg class="tree sm" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+
+    <!-- Post box -->
+    <svg class="postbox" id="postbox" viewBox="0 0 160 300" role="img" aria-label="A red Christmas post box">
+      <!-- dome -->
+      <path d="M12 72 Q12 18 80 16 Q148 18 148 72 Z" fill="#c8102e"/>
+      <path d="M30 60 Q36 30 70 24" stroke="rgba(255,255,255,.35)" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <!-- snow on dome -->
+      <path d="M22 44 Q40 10 80 12 Q122 10 140 46 Q126 36 110 42 Q96 30 80 38 Q64 28 50 40 Q36 34 22 44 Z" fill="#fff"/>
+      <!-- holly -->
+      <ellipse cx="68" cy="16" rx="12" ry="5" fill="#1f7a46" transform="rotate(-25 68 16)"/>
+      <ellipse cx="92" cy="16" rx="12" ry="5" fill="#1f7a46" transform="rotate(25 92 16)"/>
+      <circle cx="78" cy="14" r="4.5" fill="#e0142f"/><circle cx="85" cy="18" r="4.5" fill="#e0142f"/><circle cx="76" cy="21" r="4" fill="#e0142f"/>
+      <!-- rim -->
+      <rect x="6" y="66" width="148" height="16" rx="5" fill="#8e0b20"/>
+      <!-- body -->
+      <rect x="16" y="82" width="128" height="184" fill="#c8102e"/>
+      <rect x="16" y="82" width="22" height="184" fill="rgba(0,0,0,.14)"/>
+      <rect x="112" y="82" width="10" height="184" fill="rgba(255,255,255,.12)"/>
+      <!-- slot -->
+      <rect x="28" y="98" width="104" height="26" rx="5" fill="#8e0b20"/>
+      <rect id="slot" x="38" y="107" width="84" height="8" rx="3" fill="#1a0a0a"/>
+      <!-- plate -->
+      <rect x="44" y="140" width="72" height="44" rx="5" fill="#fffaf0" stroke="#8e0b20" stroke-width="2"/>
+      <text x="80" y="158" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" fill="#8e0b20">XMAS</text>
+      <text x="80" y="175" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" fill="#8e0b20">MAILBOX</text>
+      <!-- door -->
+      <rect x="44" y="196" width="72" height="54" rx="4" fill="none" stroke="#8e0b20" stroke-width="3"/>
+      <circle cx="106" cy="223" r="3.5" fill="#f2c14e"/>
+      <!-- base -->
+      <rect x="8" y="264" width="144" height="26" rx="5" fill="#222"/>
+      <path d="M2 292 Q30 276 60 288 Q90 278 120 288 Q144 280 158 292 Z" fill="#fff"/>
+    </svg>
+
+    <!-- Trees right -->
+    <svg class="tree sm" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+    <svg class="tree" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+    <svg class="tree xs" viewBox="0 0 100 160" aria-hidden="true"><use href="#tree"/></svg>
+
+    <p class="hint" id="hint">Press <strong>Draw a card</strong> (or the space bar) to post the first card</p>
+
+    <div class="card" id="card">
+      <span class="holly tl" aria-hidden="true">🎄</span>
+      <span class="holly tr" aria-hidden="true">🎄</span>
+      <div class="label" id="cardLabel">Card 1</div>
+      <p class="text" id="cardText"></p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="draw" id="drawBtn" type="button">🎁 Draw a card</button>
+    <span class="count" id="count">0 / 0</span>
+    <button class="reset" id="resetBtn" type="button">↺ New game</button>
+  </div>
+
+  <section class="history" aria-labelledby="histTitle">
+    <h2 id="histTitle" hidden>Already called</h2>
+    <ol id="history"></ol>
+  </section>
+
+  <div class="sr-only" aria-live="polite" id="announce"></div>
+</main>
+
+<!-- Reusable tree graphic -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="tree" viewBox="0 0 100 160">
+      <rect x="42" y="132" width="16" height="24" fill="#6b3f1f"/>
+      <polygon points="50,38 6,138 94,138" fill="#134a2c"/>
+      <polygon points="50,22 14,104 86,104" fill="#1a5e37"/>
+      <polygon points="50,8 22,70 78,70" fill="#1f6f43"/>
+      <!-- snow caps -->
+      <path d="M22 70 Q36 62 50 68 Q64 62 78 70 Q64 74 50 72 Q36 76 22 70Z" fill="#fff"/>
+      <path d="M14 104 Q32 96 50 102 Q68 96 86 104 Q68 108 50 106 Q32 110 14 104Z" fill="#fff"/>
+      <path d="M6 138 Q28 130 50 136 Q72 130 94 138 Q72 142 50 140 Q28 144 6 138Z" fill="#fff"/>
+      <!-- baubles -->
+      <circle cx="40" cy="56" r="4" fill="#e0142f"/><circle cx="60" cy="48" r="3.5" fill="#f2c14e"/>
+      <circle cx="32" cy="92" r="4" fill="#f2c14e"/><circle cx="64" cy="86" r="4" fill="#e0142f"/>
+      <circle cx="50" cy="78" r="3.5" fill="#7ec8ff"/>
+      <circle cx="24" cy="126" r="4" fill="#e0142f"/><circle cx="48" cy="118" r="4" fill="#7ec8ff"/>
+      <circle cx="74" cy="124" r="4" fill="#f2c14e"/>
+      <!-- star -->
+      <polygon points="50,0 53,7 61,7 55,12 57,20 50,15 43,20 45,12 39,7 47,7" fill="#f2c14e"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script>
+/* =========================================================
+   EDIT YOUR SENTENCES HERE
+   - Must match the 16 squares on your Mural grid
+   - One sentence per line, in quotes, followed by a comma
+   ========================================================= */
+const SENTENCES = [
+  "Has cooked a full Christmas dinner",
+  "Has burnt something on Christmas Day",
+  "Has a Christmas song stuck in their head right now",
+  "Has fallen asleep in front of the telly on Christmas Day",
+  "Has eaten chocolate for breakfast this December",
+  "Owns matching festive pyjamas",
+  "Can name all of Santa's reindeer (go on, prove it)",
+  "Played a sheep, donkey or star in a nativity play",
+  "Had their tree up before 1st December",
+  "Has never seen Die Hard (is it even a Christmas film?)",
+  "Has re-gifted a present",
+  "Has been to a panto as an adult (oh yes they have)",
+  "Has panic-bought a present at a petrol station",
+  "Hides the good chocolates from the rest of the house",
+  "Has watched Elf more than five times",
+  "Has had a festive dip, swim or freezing walk on Christmas Day"
+];
+/* ========================================================= */
+
+(() => {
+  "use strict";
+
+  const STORE_KEY = "festive-bingo-v1";
+  const $ = id => document.getElementById(id);
+  const card = $("card"), cardText = $("cardText"), cardLabel = $("cardLabel");
+  const drawBtn = $("drawBtn"), resetBtn = $("resetBtn"), countEl = $("count");
+  const historyEl = $("history"), hint = $("hint"), postbox = $("postbox");
+  const stage = $("stage"), slot = $("slot"), announce = $("announce");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let order = [];   // shuffled indexes into SENTENCES
+  let drawn = 0;    // how many have been called
+  let busy = false;
+
+  // Fair shuffle using the browser's crypto random generator
+  function shuffle(n){
+    const a = Array.from({length:n}, (_, i) => i);
+    const r = new Uint32Array(1);
+    for (let i = n - 1; i > 0; i--){
+      crypto.getRandomValues(r);
+      const j = r[0] % (i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Save progress locally so an accidental refresh doesn't lose the game
+  function save(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({order, drawn, n: SENTENCES.length})); } catch(e){}
+  }
+  function load(){
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (s && s.n === SENTENCES.length && Array.isArray(s.order) && s.order.length === s.n &&
+          Number.isInteger(s.drawn) && s.drawn >= 0 && s.drawn <= s.n){
+        order = s.order; drawn = s.drawn; return true;
+      }
+    } catch(e){}
+    return false;
+  }
+
+  function newGame(){
+    order = shuffle(SENTENCES.length);
+    drawn = 0;
+    save();
+    card.classList.remove("show");
+    hint.hidden = false;
+    render();
+  }
+
+  function render(){
+    countEl.textContent = `${drawn} / ${SENTENCES.length}`;
+    historyEl.replaceChildren();
+    $("histTitle").hidden = drawn === 0;
+    for (let i = drawn - 1; i >= 0; i--){
+      const li = document.createElement("li");
+      const b = document.createElement("b");
+      b.textContent = `${i + 1}.`;
+      li.append(b, document.createTextNode(SENTENCES[order[i]]));  // textContent only: no HTML injection
+      historyEl.append(li);
+    }
+    const done = drawn >= SENTENCES.length;
+    drawBtn.disabled = done || busy;
+    drawBtn.textContent = done ? "🎅 All cards called!" : "🎁 Draw a card";
+  }
+
+  function showCard(i, animate){
+    cardLabel.textContent = `Card ${i + 1} of ${SENTENCES.length}`;
+    cardText.textContent = SENTENCES[order[i]];
+    hint.hidden = true;
+
+    // Work out where the slot is relative to the card so it springs from the slot
+    const s = slot.getBoundingClientRect();
+    card.style.visibility = "hidden";
+    card.classList.remove("show");
+    const c = card.getBoundingClientRect();
+    const fx = (s.left + s.width / 2) - (c.left + c.width / 2);
+    const fy = (s.top + s.height / 2) - (c.top + c.height / 2);
+    card.style.setProperty("--fx", `${fx}px`);
+    card.style.setProperty("--fy", `${fy}px`);
+    card.style.visibility = "";
+    void card.offsetWidth;  // restart animation
+    if (animate) card.classList.add("show");
+    else { card.classList.add("show"); card.style.animation = "none"; requestAnimationFrame(() => card.style.animation = ""); }
+
+    announce.textContent = `Card ${i + 1}: ${SENTENCES[order[i]]}`;
+  }
+
+  function sparkles(){
+    if (reduceMotion) return;
+    const s = slot.getBoundingClientRect(), st = stage.getBoundingClientRect();
+    const x = s.left + s.width / 2 - st.left, y = s.top - st.top;
+    const colours = ["", "red", "white"];
+    for (let k = 0; k < 22; k++){
+      const p = document.createElement("span");
+      p.className = "spark " + colours[k % 3];
+      const ang = Math.PI + Math.random() * Math.PI;   // upward half-circle
+      const dist = 60 + Math.random() * 120;
+      p.style.left = `${x - 5}px`; p.style.top = `${y - 5}px`;
+      p.style.setProperty("--dx", `${Math.cos(ang) * dist}px`);
+      p.style.setProperty("--dy", `${Math.sin(ang) * dist}px`);
+      stage.append(p);
+      setTimeout(() => p.remove(), 1000);
+    }
+  }
+
+  function draw(){
+    if (busy || drawn >= SENTENCES.length) return;
+    busy = true;
+    drawBtn.disabled = true;
+    card.classList.remove("show");
+
+    const reveal = () => {
+      sparkles();
+      showCard(drawn, true);
+      drawn++;
+      save();
+      setTimeout(() => { busy = false; render(); }, reduceMotion ? 300 : 1100);
+    };
+
+    if (reduceMotion){ reveal(); return; }
+    postbox.classList.remove("wobble");
+    void postbox.getBoundingClientRect();
+    postbox.classList.add("wobble");
+    setTimeout(reveal, 650);
+  }
+
+  drawBtn.addEventListener("click", draw);
+  resetBtn.addEventListener("click", () => {
+    if (drawn === 0 || window.confirm("Start a new game? This clears the cards already called.")) newGame();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.code === "Space" && e.target === document.body){ e.preventDefault(); draw(); }
+  });
+  postbox.addEventListener("animationend", () => postbox.classList.remove("wobble"));
+
+  // Start: resume a saved game if the sentence list hasn't changed
+  if (load()){
+    render();
+    if (drawn > 0) showCard(drawn - 1, false);
+  } else {
+    newGame();
+  }
+
+  /* ---------- Falling snow ---------- */
+  const cv = $("snow"), ctx = cv.getContext("2d");
+  let flakes = [], W = 0, H = 0;
+  function size(){
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    const n = Math.round(Math.min(160, W * H / 9000));
+    flakes = Array.from({length:n}, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 1 + Math.random() * 3, s: .4 + Math.random() * 1.2, d: Math.random() * Math.PI * 2
+    }));
+  }
+  function tick(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.beginPath();
+    for (const f of flakes){
+      f.y += f.s; f.d += .01; f.x += Math.sin(f.d) * .5;
+      if (f.y > H + 5){ f.y = -5; f.x = Math.random() * W; }
+      ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (!reduceMotion) requestAnimationFrame(tick);
+  }
+  addEventListener("resize", size);
+  size(); tick();
+})();
+</script>
+</body>
+</html>
